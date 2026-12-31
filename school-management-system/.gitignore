@@ -1,0 +1,17 @@
+# secrets / local config  - NEVER commit these
+.env
+.env.local
+*.env.local
+backend/src/main/resources/application-local.yml
+
+# build output
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

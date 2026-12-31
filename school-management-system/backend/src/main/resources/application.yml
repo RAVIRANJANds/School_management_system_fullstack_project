@@ -1,0 +1,141 @@
+# =====================================================================
+# School Management System - application configuration
+#
+# Values written as ${NAME} are read from ENVIRONMENT VARIABLES.
+# The connection settings (MySQL, Redis, Kafka) and secrets have NO default
+# on purpose - you provide them. See CONFIGURATION.md in the project root.
+# ${NAME:default} means "use the env var NAME, or this default if unset".
+# =====================================================================
+
+spring:
+  application:
+    name: school-management
+
+  # ---------------------------------------------------------------
+  # MySQL connection  >>> YOU CONFIGURE <<<
+  # e.g. DB_URL=jdbc:mysql://localhost:3306/school_db
+  # ---------------------------------------------------------------
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    open-in-view: false          # no lazy loading in controllers - forces clean service boundaries
+    show-sql: false              # set SQL_LOG_LEVEL=DEBUG below to see SQL instead
+    hibernate:
+      ddl-auto: validate         # Flyway owns the schema; Hibernate only checks it matches the entities
+    properties:
+      hibernate:
+        format_sql: true
+        default_batch_fetch_size: 50   # loads lazy collections in batches -> avoids N+1
+        jdbc:
+          batch_size: 50               # groups INSERTs (e.g. fee generation)
+        order_inserts: true
+        order_updates: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # ---------------------------------------------------------------
+  # Redis connection  >>> YOU CONFIGURE <<<
+  # e.g. REDIS_HOST=localhost  REDIS_PORT=6379
+  # ---------------------------------------------------------------
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+    web:
+      pageable:
+        max-page-size: 100       # protects the API from ?size=1000000
+
+  cache:
+    type: redis
+
+  # ---------------------------------------------------------------
+  # Kafka broker address  >>> YOU CONFIGURE <<<
+  # e.g. KAFKA_BOOTSTRAP_SERVERS=localhost:9092
+  # ---------------------------------------------------------------
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Java object -> JSON bytes; adds a __TypeId__ header with the class name
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all                  # wait until the broker has safely stored the message
+      properties:
+        enable.idempotence: true # no duplicates caused by producer retries
+        max.block.ms: 5000       # don't block a request thread for 60s if Kafka is down
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # ErrorHandlingDeserializer wraps JsonDeserializer: a malformed message is sent to the
+      # dead-letter topic instead of crashing the consumer in an endless loop
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: com.school.management.kafka.event
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+# ---------------------------------------------------------------
+# Application settings
+# ---------------------------------------------------------------
+app:
+  school:
+    name: ${SCHOOL_NAME:Springfield Public School}
+
+  jwt:
+    # >>> YOU CONFIGURE <<< a Base64 value of at least 32 random bytes.
+    # Generate one with:  openssl rand -base64 48
+    secret: ${JWT_SECRET}
+    issuer: school-management
+    access-token-expiration: 15m
+    refresh-token-expiration: 7d
+    refresh-cookie-name: SMS_REFRESH
+    refresh-cookie-secure: ${JWT_COOKIE_SECURE:false}   # true in production (HTTPS)
+
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+  # First admin account, created at startup if it does not exist yet.
+  # >>> YOU CONFIGURE <<< (leave empty to skip)
+  bootstrap:
+    admin:
+      username: ${ADMIN_USERNAME:}
+      email: ${ADMIN_EMAIL:}
+      password: ${ADMIN_PASSWORD:}
+
+  library:
+    fine-per-day: 5.00
+    loan-days: 14
+    max-active-issues-per-student: 3
+
+  outbox:
+    poll-interval-ms: 5000
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+    persist-authorization: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    com.school.management: INFO
+    org.hibernate.SQL: ${SQL_LOG_LEVEL:INFO}            # DEBUG prints every SQL statement
+    org.springframework.cache: ${CACHE_LOG_LEVEL:INFO}   # TRACE prints cache hits / misses

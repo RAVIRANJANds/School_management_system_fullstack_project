@@ -1,0 +1,37 @@
+# Test configuration - used only by `mvn test`. Unit and web-layer tests
+# never connect to MySQL, Redis or Kafka.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:mysql://localhost:3306/school_test}
+    username: ${TEST_DB_USERNAME:test}
+    password: ${TEST_DB_PASSWORD:test}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  kafka:
+    bootstrap-servers: localhost:9092
+
+app:
+  school:
+    name: Test School
+  jwt:
+    # test-only key (NOT a real secret)
+    secret: dGVzdC1vbmx5LWtleS10ZXN0LW9ubHkta2V5LXRlc3Qtb25seS1rZXktMTIzNDU2Nzg=
+    issuer: school-management
+    access-token-expiration: 15m
+    refresh-token-expiration: 7d
+    refresh-cookie-name: SMS_REFRESH
+    refresh-cookie-secure: false
+  cors:
+    allowed-origins: http://localhost:5173
+  library:
+    fine-per-day: 5.00
+    loan-days: 14
+    max-active-issues-per-student: 3
